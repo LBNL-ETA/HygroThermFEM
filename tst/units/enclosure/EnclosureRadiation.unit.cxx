@@ -1,5 +1,6 @@
 #include <cmath>
 #include <map>
+#include <stdexcept>
 #include <vector>
 #include <gtest/gtest.h>
 
@@ -125,6 +126,63 @@ TEST(EnclosureRadiation, IsothermalOpenEnclosureSeesEnvironmentTemperature)
     {
         EXPECT_NEAR(temperature, enclosure.effectiveRadiantTemperature(idx), 1e-6);
     }
+}
+
+namespace
+{
+    // Three walls of the unit square (left, right, bottom), open at the top; enclosure id 1.
+    std::vector<EnclosureRadiationSegment> openSquareWalls()
+    {
+        return {{.node1 = 1, .node2 = 2, .emissivity = 0.84, .enclosureId = 1},    // left
+                {.node1 = 3, .node2 = 4, .emissivity = 0.84, .enclosureId = 1},    // right
+                {.node1 = 4, .node2 = 1, .emissivity = 0.84, .enclosureId = 1}};   // bottom
+    }
+}   // namespace
+
+// An open enclosure whose environment changes from one timestep to the next. The walls stay at
+// 25 C throughout, so only the environment temperature differs between the timesteps.
+// Input:  walls at 25 C; environment 25 C at timestep 0 and 5 C at timestep 1
+// Output: timestep 0 sees 25 C; timestep 1 sees what an enclosure held at 5 C sees; asking for
+//         timestep 0 again gives 25 C again (the result of timestep 1 is not reused)
+TEST(EnclosureRadiation, OpenEnclosureFollowsTheTemperatureOfItsTimestep)
+{
+    constexpr double wall = 25.0;
+    constexpr double cold = 5.0;
+    auto nodes = unitSquareNodes(wall, wall, wall, wall);
+
+    auto enclosure{
+      EnclosureRadiation::withTemperaturePerTimestep(nodes, openSquareWalls(), {{1u, {wall, cold}}})};
+    EnclosureRadiation heldCold(nodes, openSquareWalls(), {{1u, cold}});
+
+    for(std::size_t idx = 0; idx < enclosure.numberOfSegments(); ++idx)
+    {
+        EXPECT_NEAR(wall, enclosure.effectiveRadiantTemperature(idx, 0u), 1e-6);
+        const auto atColdStep{enclosure.effectiveRadiantTemperature(idx, 1u)};
+        EXPECT_NEAR(heldCold.effectiveRadiantTemperature(idx), atColdStep, 1e-9);
+        EXPECT_LT(atColdStep, wall - 1.0);
+        EXPECT_GT(atColdStep, cold);
+        EXPECT_NEAR(wall, enclosure.effectiveRadiantTemperature(idx, 0u), 1e-6);
+    }
+}
+
+// Input:  a series of one temperature; a series of two temperatures; an empty series
+// Output: one temperature holds at every timestep; a timestep past the end of a longer series
+//         and an empty series are refused
+TEST(EnclosureRadiation, TemperatureSeriesMustCoverTheTimestep)
+{
+    constexpr double wall = 25.0;
+    auto nodes = unitSquareNodes(wall, wall, wall, wall);
+
+    auto single{EnclosureRadiation::withTemperaturePerTimestep(nodes, openSquareWalls(), {{1u, {wall}}})};
+    EXPECT_NEAR(wall, single.effectiveRadiantTemperature(0u, 7u), 1e-6);
+
+    auto two{
+      EnclosureRadiation::withTemperaturePerTimestep(nodes, openSquareWalls(), {{1u, {wall, 5.0}}})};
+    EXPECT_THROW(static_cast<void>(two.effectiveRadiantTemperature(0u, 2u)), std::out_of_range);
+
+    EXPECT_THROW(static_cast<void>(EnclosureRadiation::withTemperaturePerTimestep(
+                   nodes, openSquareWalls(), {{1u, {}}})),
+                 std::invalid_argument);
 }
 
 // EnclosureRadiationBC: at an isothermal enclosure each segment's radiant temperature equals its

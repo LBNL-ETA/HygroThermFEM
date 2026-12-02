@@ -81,22 +81,55 @@ namespace HygroThermFEM
                            EnclosureSurfaceTemperature surfaceTemperature =
                              EnclosureSurfaceTemperature::SegmentIsothermal);
 
+        //! The same coordinator for a transient run whose open enclosures change temperature.
+        //! \param openEnclosureTemperaturesPerTimestep For each OPEN (auto) enclosure id, the
+        //! environment temperature [C] at every timestep. Enclosures absent from the map are
+        //! closed. A series must not be empty; a series of one value holds for the whole run.
+        [[nodiscard]] static EnclosureRadiation withTemperaturePerTimestep(
+          Nodes & nodePool,
+          std::vector<EnclosureRadiationSegment> segments,
+          const std::map<std::size_t, std::vector<double>> & openEnclosureTemperaturesPerTimestep,
+          bool smoothViewFactors = true,
+          EnclosureSurfaceTemperature surfaceTemperature =
+            EnclosureSurfaceTemperature::SegmentIsothermal);
+
         [[nodiscard]] std::size_t numberOfSegments() const;
 
         //! Effective radiant temperature [C] seen by the given segment, from the enclosure
-        //! radiosity at the current nodal temperatures. Re-solves only when temperatures change.
-        [[nodiscard]] double effectiveRadiantTemperature(std::size_t segmentIndex);
+        //! radiosity at the current nodal temperatures and the environment temperature of the
+        //! given timestep. Re-solves only when either of them changes.
+        [[nodiscard]] double effectiveRadiantTemperature(std::size_t segmentIndex,
+                                                         std::size_t timestepIndex = 0u);
 
         //! The surface-temperature convention this coordinator (and its BCs) follow.
         [[nodiscard]] EnclosureSurfaceTemperature surfaceTemperatureModel() const;
 
         //! Segment surface temperature [C] under the current convention (for SegmentIsothermal,
         //! the fourth-power mean of the node temperatures - the value the segment radiates at).
-        [[nodiscard]] double segmentSurfaceTemperature(std::size_t segmentIndex);
+        [[nodiscard]] double segmentSurfaceTemperature(std::size_t segmentIndex,
+                                                       std::size_t timestepIndex = 0u);
 
     private:
-        void solveIfNeeded();
+        //! Tells the constructor of the temperature series apart from the public one: a
+        //! brace-initialized map argument would otherwise fit both.
+        struct PerTimestep
+        {};
+
+        EnclosureRadiation(PerTimestep perTimestep,
+                           Nodes & nodePool,
+                           std::vector<EnclosureRadiationSegment> segments,
+                           const std::map<std::size_t, std::vector<double>> &
+                             openEnclosureTemperaturesPerTimestep,
+                           bool smoothViewFactors,
+                           EnclosureSurfaceTemperature surfaceTemperature);
+
+        void solveIfNeeded(std::size_t timestepIndex);
         [[nodiscard]] std::vector<double> currentSegmentTemperatures() const;
+
+        //! Environment temperature [K] of the open enclosure the segment belongs to, at the
+        //! given timestep. An enclosure given one temperature keeps it at every timestep.
+        [[nodiscard]] double environmentKelvin(std::size_t segmentIndex,
+                                               std::size_t timestepIndex) const;
 
         Nodes & m_Nodes;
         std::vector<EnclosureRadiationSegment> m_Segments;
@@ -109,10 +142,13 @@ namespace HygroThermFEM
         std::vector<double> m_EnvironmentViewFactor;      //!< per segment (open-enclosure deficit)
         std::vector<double> m_Emissivity;                 //!< per segment
         std::vector<bool> m_IsOpen;                       //!< per segment: in an open enclosure
-        std::vector<double> m_EnvironmentTempKelvin;      //!< per segment (open only)
+        //! Environment temperature [K] per open enclosure id: one value held for the whole run,
+        //! or one value per timestep.
+        std::map<std::size_t, std::vector<double>> m_EnvironmentKelvin;
 
         std::vector<double> m_RadiantTemperature;         //!< cached effective radiant temp [C]
         std::vector<double> m_CachedTemperatures;         //!< segment temps the cache was solved for
+        std::size_t m_CachedTimestep{0u};                 //!< timestep the cache was solved for
         bool m_Solved{false};
     };
 }   // namespace HygroThermFEM

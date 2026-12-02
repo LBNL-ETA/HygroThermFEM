@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <set>
+#include <stdexcept>
 
 #include <WCEViewer.hpp>
 
@@ -47,6 +48,40 @@ namespace HygroThermFEM
             }
             return result;
         }
+
+        //! One temperature per enclosure as a series of a single value.
+        std::map<std::size_t, std::vector<double>>
+          heldForTheWholeRun(const std::map<std::size_t, double> & openEnclosureTemperatures)
+        {
+            std::map<std::size_t, std::vector<double>> result;
+            for(const auto & [enclosureId, temperature] : openEnclosureTemperatures)
+            {
+                result[enclosureId] = {temperature};
+            }
+            return result;
+        }
+
+        //! The series in Kelvin. An empty series gives no temperature to radiate to.
+        std::map<std::size_t, std::vector<double>>
+          toKelvin(const std::map<std::size_t, std::vector<double>> & temperaturesPerTimestep)
+        {
+            std::map<std::size_t, std::vector<double>> result;
+            for(const auto & [enclosureId, series] : temperaturesPerTimestep)
+            {
+                if(series.empty())
+                {
+                    throw std::invalid_argument(
+                      "An open radiation enclosure needs at least one environment temperature.");
+                }
+                auto & kelvin{result[enclosureId]};
+                kelvin.reserve(series.size());
+                for(const double temperature : series)
+                {
+                    kelvin.push_back(celsiusToKelvin(temperature));
+                }
+            }
+            return result;
+        }
     }
 
     EnclosureRadiation::EnclosureRadiation(Nodes & nodePool,
@@ -54,14 +89,45 @@ namespace HygroThermFEM
                                            std::map<std::size_t, double> openEnclosureTemperatures,
                                            const bool smoothViewFactors,
                                            const EnclosureSurfaceTemperature surfaceTemperature) :
+        EnclosureRadiation(PerTimestep{},
+                           nodePool,
+                           std::move(segments),
+                           heldForTheWholeRun(openEnclosureTemperatures),
+                           smoothViewFactors,
+                           surfaceTemperature)
+    {}
+
+    EnclosureRadiation EnclosureRadiation::withTemperaturePerTimestep(
+      Nodes & nodePool,
+      std::vector<EnclosureRadiationSegment> segments,
+      const std::map<std::size_t, std::vector<double>> & openEnclosureTemperaturesPerTimestep,
+      const bool smoothViewFactors,
+      const EnclosureSurfaceTemperature surfaceTemperature)
+    {
+        return EnclosureRadiation{PerTimestep{},
+                                  nodePool,
+                                  std::move(segments),
+                                  openEnclosureTemperaturesPerTimestep,
+                                  smoothViewFactors,
+                                  surfaceTemperature};
+    }
+
+    EnclosureRadiation::EnclosureRadiation(
+      PerTimestep /*perTimestep*/,
+      Nodes & nodePool,
+      std::vector<EnclosureRadiationSegment> segments,
+      const std::map<std::size_t, std::vector<double>> & openEnclosureTemperaturesPerTimestep,
+      const bool smoothViewFactors,
+      const EnclosureSurfaceTemperature surfaceTemperature) :
         m_Nodes(nodePool),
         m_Segments(std::move(segments)),
-        m_SurfaceTemperature(surfaceTemperature)
+        m_SurfaceTemperature(surfaceTemperature),
+        m_EnvironmentKelvin(toKelvin(openEnclosureTemperaturesPerTimestep))
     {
         const auto count = m_Segments.size();
 
         std::set<std::size_t> openIds;
-        for(const auto & [enclosureId, temperature] : openEnclosureTemperatures)
+        for(const auto & [enclosureId, series] : m_EnvironmentKelvin)
         {
             openIds.insert(enclosureId);
         }
@@ -100,17 +166,10 @@ namespace HygroThermFEM
 
         m_Emissivity.reserve(count);
         m_IsOpen.reserve(count);
-        m_EnvironmentTempKelvin.assign(count, 0.0);
         for(std::size_t idx = 0; idx < count; ++idx)
         {
             m_Emissivity.push_back(m_Segments[idx].emissivity);
-            const bool isOpen = openIds.contains(m_Segments[idx].enclosureId);
-            m_IsOpen.push_back(isOpen);
-            if(isOpen)
-            {
-                m_EnvironmentTempKelvin[idx] =
-                  celsiusToKelvin(openEnclosureTemperatures.at(m_Segments[idx].enclosureId));
-            }
+            m_IsOpen.push_back(openIds.contains(m_Segments[idx].enclosureId));
         }
         m_RadiosityInverse = radiosityInverse(m_ViewFactors, m_Emissivity);
     }
@@ -155,10 +214,28 @@ namespace HygroThermFEM
         return result;
     }
 
-    void EnclosureRadiation::solveIfNeeded()
+    double EnclosureRadiation::environmentKelvin(const std::size_t segmentIndex,
+                                                 const std::size_t timestepIndex) const
     {
+        const auto & series{m_EnvironmentKelvin.at(m_Segments[segmentIndex].enclosureId)};
+        if(series.size() == 1u)
+        {
+            return series.front();
+        }
+        if(timestepIndex >= series.size())
+        {
+            throw std::out_of_range("The radiation enclosure has fewer environment temperatures "
+                                    "than the number of timesteps requested.");
+        }
+        return series[timestepIndex];
+    }
+
+    void EnclosureRadiation::solveIfNeeded(const std::size_t timestepIndex)
+    {
+        // The environment temperature belongs to the timestep, so a result solved for another
+        // timestep is stale even when no surface temperature has moved.
         const auto temperatures = currentSegmentTemperatures();
-        if(m_Solved && temperatures == m_CachedTemperatures)
+        if(m_Solved && timestepIndex == m_CachedTimestep && temperatures == m_CachedTemperatures)
         {
             return;
         }
@@ -175,7 +252,8 @@ namespace HygroThermFEM
             emissivePower[idx] = sigma * std::pow(surfaceKelvin, 4);
             if(m_IsOpen[idx])
             {
-                environmentEmissivePower[idx] = sigma * std::pow(m_EnvironmentTempKelvin[idx], 4);
+                environmentEmissivePower[idx] =
+                  sigma * std::pow(environmentKelvin(idx, timestepIndex), 4);
             }
         }
 
@@ -205,12 +283,14 @@ namespace HygroThermFEM
         }
 
         m_CachedTemperatures = temperatures;
+        m_CachedTimestep = timestepIndex;
         m_Solved = true;
     }
 
-    double EnclosureRadiation::effectiveRadiantTemperature(const std::size_t segmentIndex)
+    double EnclosureRadiation::effectiveRadiantTemperature(const std::size_t segmentIndex,
+                                                           const std::size_t timestepIndex)
     {
-        solveIfNeeded();
+        solveIfNeeded(timestepIndex);
         return m_RadiantTemperature[segmentIndex];
     }
 
@@ -219,9 +299,10 @@ namespace HygroThermFEM
         return m_SurfaceTemperature;
     }
 
-    double EnclosureRadiation::segmentSurfaceTemperature(const std::size_t segmentIndex)
+    double EnclosureRadiation::segmentSurfaceTemperature(const std::size_t segmentIndex,
+                                                         const std::size_t timestepIndex)
     {
-        solveIfNeeded();
+        solveIfNeeded(timestepIndex);
         return m_CachedTemperatures[segmentIndex];
     }
 }   // namespace HygroThermFEM

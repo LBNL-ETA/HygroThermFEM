@@ -311,6 +311,8 @@ namespace HygroThermFEM
     //! BlackBodyRadiationBC, but the radiation temperature is the effective radiant temperature of
     //! the surroundings, supplied each assembly by an EnclosureRadiation coordinator that solves
     //! the grey-enclosure radiosity from the WCE view factors. Many segments share one coordinator.
+    //! In a transient run whose enclosure changes temperature there is one such BC per timestep,
+    //! and each asks the coordinator for the radiant temperature of its own timestep.
     class EnclosureRadiationBC : public IBCLinear2D
     {
     public:
@@ -319,7 +321,8 @@ namespace HygroThermFEM
                              size_t index2,                  //!< Node 2 index
                              double emissivity,              //!< Surface emissivity at both nodes
                              EnclosureRadiation & coordinator,  //!< Shared enclosure radiosity solver
-                             size_t segmentIndex             //!< This segment's index in the coordinator
+                             size_t segmentIndex,            //!< This segment's index in the coordinator
+                             size_t timestepIndex = 0u       //!< Timestep this BC is active in
         );
 
         [[nodiscard]] BCVector R_Vector() const override;
@@ -340,5 +343,6 @@ namespace HygroThermFEM
         double m_Emissivity;
         EnclosureRadiation & m_Coordinator;
         size_t m_SegmentIndex;
+        size_t m_TimestepIndex;
     };
 }   // namespace HygroThermFEM

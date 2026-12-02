@@ -1,4 +1,5 @@
 #include <memory>
+#include <stdexcept>
 
 #include "ThermalDomain.hxx"
 
@@ -8,6 +9,31 @@
 
 namespace HygroThermFEM
 {
+    namespace
+    {
+        //! Number of timesteps the enclosure temperatures cover. Every open enclosure has to
+        //! cover the same number, since one boundary condition per timestep is created.
+        std::size_t numberOfTimesteps(
+          const std::map<std::size_t, std::vector<double>> & openEnclosureTemperatures)
+        {
+            if(openEnclosureTemperatures.empty())
+            {
+                throw std::invalid_argument(
+                  "A transient radiation enclosure needs the temperatures of an open enclosure.");
+            }
+            const auto timesteps{openEnclosureTemperatures.begin()->second.size()};
+            for(const auto & [enclosureId, series] : openEnclosureTemperatures)
+            {
+                if(series.empty() || series.size() != timesteps)
+                {
+                    throw std::invalid_argument("The open radiation enclosures need a temperature "
+                                                "for the same number of timesteps.");
+                }
+            }
+            return timesteps;
+        }
+    }   // namespace
+
     bool ThermalDomain::vaporFluxEnergyOn(const bool requested) const
     {
         return requested && !physicsOptions().excludeHeatOfEvaporation;
@@ -291,6 +317,42 @@ namespace HygroThermFEM
                                                                  segments[idx].emissivity,
                                                                  coordinatorRef,
                                                                  idx));
+        }
+    }
+
+    void ThermalDomain::createTransientEnclosureRadiation(
+      const std::vector<EnclosureRadiationSegment> & segments,
+      const std::map<std::size_t, std::vector<double>> & openEnclosureTemperatures,
+      const bool smoothViewFactors,
+      const EnclosureSurfaceTemperature surfaceTemperature)
+    {
+        const auto timesteps{numberOfTimesteps(openEnclosureTemperatures)};
+        auto coordinator =
+          std::make_unique<EnclosureRadiation>(EnclosureRadiation::withTemperaturePerTimestep(
+            m_NodePool, segments, openEnclosureTemperatures, smoothViewFactors, surfaceTemperature));
+        auto & coordinatorRef = *coordinator;
+        m_EnclosureRadiations.push_back(std::move(coordinator));
+
+        for(std::size_t idx = 0; idx < segments.size(); ++idx)
+        {
+            // As in createEnclosureRadiation: a fixed-temperature surface is not on the mesh.
+            if(segments[idx].kind == EnclosureSurfaceKind::FixedTemperature)
+            {
+                continue;
+            }
+            std::vector<std::unique_ptr<IBCLinear2D>> timestepBCs;
+            timestepBCs.reserve(timesteps);
+            for(std::size_t step = 0; step < timesteps; ++step)
+            {
+                timestepBCs.push_back(std::make_unique<EnclosureRadiationBC>(m_NodePool,
+                                                                            segments[idx].node1,
+                                                                            segments[idx].node2,
+                                                                            segments[idx].emissivity,
+                                                                            coordinatorRef,
+                                                                            idx,
+                                                                            step));
+            }
+            m_BCs.assignTimestepBCs(std::move(timestepBCs));
         }
     }
 

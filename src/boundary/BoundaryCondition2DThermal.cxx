@@ -269,11 +269,13 @@ namespace HygroThermFEM
                                                const size_t index2,
                                                const double emissivity,
                                                EnclosureRadiation & coordinator,
-                                               const size_t segmentIndex) :
+                                               const size_t segmentIndex,
+                                               const size_t timestepIndex) :
         IBCLinear2D(nodePool, index1, index2, false),   // nonlinear: depends on temperatures
         m_Emissivity{emissivity},
         m_Coordinator{coordinator},
-        m_SegmentIndex{segmentIndex}
+        m_SegmentIndex{segmentIndex},
+        m_TimestepIndex{timestepIndex}
     {}
 
     double
@@ -300,7 +302,8 @@ namespace HygroThermFEM
 
     BCVector EnclosureRadiationBC::R_Vector() const
     {
-        const double radiantTemperature = m_Coordinator.effectiveRadiantTemperature(m_SegmentIndex);
+        const double radiantTemperature =
+          m_Coordinator.effectiveRadiantTemperature(m_SegmentIndex, m_TimestepIndex);
         if(m_Coordinator.surfaceTemperatureModel() == EnclosureSurfaceTemperature::LocalTemperature)
         {
             const auto coefficientAt = [this, radiantTemperature](const std::size_t idx)
@@ -316,7 +319,8 @@ namespace HygroThermFEM
         // convergent); the difference between the interpolated nodal temperature and the uniform
         // tsurf is lagged into R at the current state, which vanishes into the Conrad fixed point
         // at convergence: flux_i = (H*T - R)_i = psi_i * h * (tsurf - Trad).
-        const double surfaceTemperature = m_Coordinator.segmentSurfaceTemperature(m_SegmentIndex);
+        const double surfaceTemperature =
+          m_Coordinator.segmentSurfaceTemperature(m_SegmentIndex, m_TimestepIndex);
         const double hCoefficient = isothermalCoefficient(surfaceTemperature, radiantTemperature);
         BCVector result{};
         for(std::size_t row = 0; row < numOfBCNodes; ++row)
@@ -336,7 +340,8 @@ namespace HygroThermFEM
 
     BCMatrix2D EnclosureRadiationBC::H_Matrix() const
     {
-        const double radiantTemperature = m_Coordinator.effectiveRadiantTemperature(m_SegmentIndex);
+        const double radiantTemperature =
+          m_Coordinator.effectiveRadiantTemperature(m_SegmentIndex, m_TimestepIndex);
         if(m_Coordinator.surfaceTemperatureModel() == EnclosureSurfaceTemperature::LocalTemperature)
         {
             const auto coefficientAt = [this, radiantTemperature](const std::size_t idx)
@@ -345,7 +350,8 @@ namespace HygroThermFEM
             };
             return psiPsiGaussWeighted(coefficientAt);
         }
-        const double surfaceTemperature = m_Coordinator.segmentSurfaceTemperature(m_SegmentIndex);
+        const double surfaceTemperature =
+          m_Coordinator.segmentSurfaceTemperature(m_SegmentIndex, m_TimestepIndex);
         const double hCoefficient = isothermalCoefficient(surfaceTemperature, radiantTemperature);
         return psiPsiGaussWeighted([hCoefficient](const std::size_t) { return hCoefficient; });
     }

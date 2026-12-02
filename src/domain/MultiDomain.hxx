@@ -390,6 +390,19 @@ namespace HygroThermFEM
           EnclosureSurfaceTemperature surfaceTemperature =
             EnclosureSurfaceTemperature::SegmentIsothermal);
 
+        //! \brief Creates enclosure radiation boundary conditions (thermal) for a transient run
+        //! whose open enclosures change temperature.
+        //! @param segments Enclosure radiation segments (node indices, emissivity, enclosure id).
+        //! @param openEnclosureTemperatures Environment temperature [C] at every timestep, for
+        //! each open enclosure id. At least one enclosure; all series of the same length.
+        //! @param smoothViewFactors Apply least-squares smoothing to closed enclosures.
+        void createTransientEnclosureRadiation(
+          const std::vector<EnclosureRadiationSegment> & segments,
+          const std::map<std::size_t, std::vector<double>> & openEnclosureTemperatures,
+          bool smoothViewFactors = true,
+          EnclosureSurfaceTemperature surfaceTemperature =
+            EnclosureSurfaceTemperature::SegmentIsothermal);
+
         //! \brief Sets new gravity vector and performs new calculations
         //!
         //! @param gravityVector Direction of gravity

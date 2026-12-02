@@ -782,6 +782,16 @@ namespace HygroThermFEM
           segments, openEnclosureTemperatures, smoothViewFactors, surfaceTemperature);
     }
 
+    void MultiDomain::createTransientEnclosureRadiation(
+      const std::vector<EnclosureRadiationSegment> & segments,
+      const std::map<std::size_t, std::vector<double>> & openEnclosureTemperatures,
+      const bool smoothViewFactors,
+      const EnclosureSurfaceTemperature surfaceTemperature)
+    {
+        m_ThermalDomain.createTransientEnclosureRadiation(
+          segments, openEnclosureTemperatures, smoothViewFactors, surfaceTemperature);
+    }
+
     double MultiDomain::normError(const std::vector<double> & vec1,
                                   const std::vector<double> & vec2)
     {
