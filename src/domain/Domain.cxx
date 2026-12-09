@@ -306,7 +306,9 @@ namespace HygroThermFEM
                 const auto row = static_cast<std::size_t>(entry.row());
                 if(m_AnchorOfDof[row] != row)
                 {
-                    triplets.emplace_back(entry.row(), entry.col(), entry.value());
+                    triplets.emplace_back(static_cast<int>(entry.row()),
+                                          static_cast<int>(entry.col()),
+                                          entry.value());
                 }
             }
         }
