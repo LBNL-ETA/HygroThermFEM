@@ -10,19 +10,28 @@ belong to the projects layered on top of it.
 
 ## Building
 
-The project builds with CMake presets. `default-*` fetches every dependency from its declared
-remote; `local-*` prefers a sibling working copy (`../<Name>`) of each dependency when one is
+The project builds with CMake presets. `default` fetches every dependency from its declared
+remote; `local` prefers a sibling working copy (`../<Name>`) of each dependency when one is
 checked out, falling back to the remote per dependency, which is what you want while developing
 across the dependency graph.
 
 ```
-cmake --preset local-release
+cmake --preset local
 cmake --build --preset local-release
 ctest --preset local-release
 ```
 
-Swap `local-release` for `local-debug`, `default-release` or `default-debug` as needed. The build
-directory is `build/<preset name>`.
+All three steps in one command, with the workflow preset of the same name:
+
+```
+cmake --workflow --preset local-release
+```
+
+Choosing Debug or Release at build time needs a multi-configuration generator, which is the default on Windows (Visual Studio). The default on Linux and macOS (Makefiles) fixes the build type at configure time: there the presets build Release, also the `-debug` ones. For a Debug build on those platforms, configure with `cmake --preset default -DCMAKE_BUILD_TYPE=Debug`.
+
+Swap `local-release` for `local-debug`, `default-release` or `default-debug` as needed (with
+`cmake --preset default` as the first command for the last two). The build directory is
+`build/local` or `build/default`, and holds both Debug and Release.
 
 `CMakeUserPresets.json` adds personal toolchain presets (gcc, clang, specific compiler versions,
 Visual Studio) that inherit the same `local` behaviour.
@@ -79,7 +88,7 @@ Header layout:
 directly for filtering:
 
 ```
-./build/local-release/Release/HygroThermFEM_tests --gtest_filter=SteadyState*
+./build/local/Release/HygroThermFEM_tests --gtest_filter=SteadyState*
 ```
 
 Tests live under `tst/units/`, grouped by `common/`, `steady_state/`, `transient/`, `enclosure/`,
