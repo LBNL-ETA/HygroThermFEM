@@ -347,12 +347,21 @@ Band HAMSTAD_Benchmark1::bandB{};
 /// so the benchmark shows it.
 ///
 /// An independent one-dimensional calculation of this benchmark, run in both forms,
-/// attributes most of the shortfall above to that difference: in the content form M_B is
-/// inside the band 80 % of the hours and reads 0,20 kg/m2 at hour 1500, as the engine
-/// does; in the pressure form it is inside 95 % of the hours and reads 0,24. The M_B
-/// thresholds of this test are therefore the engine's standing under its own equation,
-/// not a tolerance on the benchmark. The pressure form still reads below the codes'
-/// average of 0,34 at hour 1500; that part is not explained.
+/// attributes the shortfall above to that difference: in the pressure form M_B is inside
+/// the band 97 % of the hours and reads 0,33 kg/m2 at hour 1500 against the codes'
+/// average of 0,34; in the content form it is inside 84 % of the hours and reads 0,23.
+/// The M_B thresholds of this test are therefore the engine's standing under its own
+/// equation, not a tolerance on the benchmark.
+///
+/// The engine's 0,18 against the 0,23 of that calculation in the same form comes from two
+/// choices of this fixture, measured one at a time on 2026-12-11. The engine's D_air(T)
+/// in place of the report's constant costs 0,018 kg/m2 at hour 1500. Starting the contact
+/// node at the insulation's humidity, which leaves the load bearing layer 0,024 kg/m2
+/// short, costs 0,021. With D_air pinned, the contact node started at the load bearing
+/// layer's humidity and 1 mm cells at the contact, the engine reads 0,222 against that
+/// calculation's 0,225. The cell size matters once the vapour equation is the pressure
+/// form: a node on the contact plane holds at most half a cell of insulation at
+/// 900 kg/m3, which is 0,225 kg/m2 for the 0,5 mm cells used here.
 /////////////////////////////////////////////////////////////////////////////////////
 
 //! The wall is sealed on the exterior, so whatever the interior face lets in is what the
