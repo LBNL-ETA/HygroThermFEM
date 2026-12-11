@@ -380,8 +380,9 @@ TEST(CurveTest, TestSaturationFunction)
 
     SaturationFunction sat1;
 
+    // The saturation vapour pressure at 20 C [Pa]: the potential of vapour diffusion.
     const auto result = sat1.value(node);
-    EXPECT_NEAR(0.017235141, result, 1e-6);
+    EXPECT_NEAR(2331.215017, result, 1e-6);
 }
 
 TEST(CurveTest, TestTabularDerivativeSmooth)
