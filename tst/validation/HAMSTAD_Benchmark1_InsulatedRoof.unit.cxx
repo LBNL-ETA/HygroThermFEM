@@ -336,6 +336,23 @@ Band HAMSTAD_Benchmark1::bandB{};
 /// minus p_sat at the contact surface, of order 100 Pa, so a kelvin at the contact or a
 /// tenth of the insulation's conductivity moves it by half -- which is also why the
 /// codes spread by a factor of two among themselves.
+///
+/// KNOWN DIFFERENCE IN THE EQUATIONS, noted 2026-12-11. The report drives vapour
+/// diffusion by the gradient of vapour PRESSURE, g = -(D / (mu R_v T)) grad p. The
+/// engine follows its theoretical model, which drives it by the gradient of vapour
+/// CONTENT, g = -(E / mu) grad(p / (R_v T)). The two are the same equation at uniform
+/// temperature. Across a temperature difference the content form carries an extra term
+/// toward the warm side, which reduces the winter flux from the room to the cold contact
+/// surface. The insulation holds almost the whole temperature difference of this wall,
+/// so the benchmark shows it.
+///
+/// An independent one-dimensional calculation of this benchmark, run in both forms,
+/// attributes most of the shortfall above to that difference: in the content form M_B is
+/// inside the band 80 % of the hours and reads 0,20 kg/m2 at hour 1500, as the engine
+/// does; in the pressure form it is inside 95 % of the hours and reads 0,24. The M_B
+/// thresholds of this test are therefore the engine's standing under its own equation,
+/// not a tolerance on the benchmark. The pressure form still reads below the codes'
+/// average of 0,34 at hour 1500; that part is not explained.
 /////////////////////////////////////////////////////////////////////////////////////
 
 //! The wall is sealed on the exterior, so whatever the interior face lets in is what the
