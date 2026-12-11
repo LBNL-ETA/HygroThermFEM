@@ -75,6 +75,36 @@ target_link_libraries(my_target PRIVATE HygroThermFEM)
 boundary conditions, then call `steadyState()` or `transient()`. Both return a `Solution` holding
 nodal temperature, humidity, water/liquid/vapour/ice content and per-node fluxes.
 
+### Long-duration transient stepping
+
+Transient boundary-condition series are indexed by the `timestepIndex` passed to `transient()`;
+index zero selects the first entry. A series has exactly `size()` supported entries. Passing an
+index greater than or equal to that size throws a `std::runtime_error` instead of reusing or
+silently dropping boundary data. The 1,714-step EN 15026 day-365 benchmark is useful validation
+but does not establish hourly or multi-year support.
+
+For runs longer than a few dozen steps, or whenever result history is not required, step manually
+and keep only the current `Solution`:
+
+```cpp
+auto temperature = nodes.properties(HygroThermFEM::Variable::temperature);
+auto humidity = nodes.properties(HygroThermFEM::Variable::humidity);
+for(std::size_t step = 0; step < boundarySeriesSize; ++step)
+{
+    auto solution = multiDomain.transient(temperature, humidity, 3600.0, step);
+    temperature = std::move(solution.temperature);
+    humidity = std::move(solution.humidity);
+    // Optionally persist solution or aggregate measurements here.
+}
+```
+
+`transientMultiStep(dTime, numSteps)` is a convenience API that retains every step and is therefore
+memory-bounded by `numSteps`; use the manual loop for bounded-memory result processing or
+checkpoints. For a non-leap year, supply 8,760 hourly entries for a complete hourly year. Multiple
+years require an entry for each hourly step in the run (for example, 17,520 entries for a 2-year
+non-leap run); the engine does not interpret calendars or repeat annual climate arrays. Weather
+file ingestion and leap-year/calendar mapping remain application-layer responsibilities.
+
 Header layout:
 
 - `include/HygroThermFEM/` -- curated facades: `Engine.hxx`, `Results.hxx`, `Config.hxx`,

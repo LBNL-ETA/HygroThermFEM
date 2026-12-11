@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "SquareMatrix.hxx"
@@ -98,11 +99,12 @@ namespace HygroThermFEM
             }
             for(const auto & bcTimesteps : m_TransientBCs)
             {
-                if(bcTimesteps.size() < timestepIndex)
+                if(timestepIndex >= bcTimesteps.size())
                 {
                     throw std::runtime_error(
-                      "Number of boundary conditions provided is less then "
-                      "number of timesteps requested.");
+                      "Transient boundary-condition series exhausted: timestep index "
+                      + std::to_string(timestepIndex) + " but the series has "
+                      + std::to_string(bcTimesteps.size()) + " entries.");
                 }
                 func(*bcTimesteps[timestepIndex]);
             }
