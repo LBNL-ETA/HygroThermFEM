@@ -204,7 +204,7 @@ source. Quantify the current error against the Python 1D reference with an impos
 >   vanishes everywhere, is annihilated on ANY mesh, because a stiffness matrix has vanishing
 >   row sums. The consistent split form left an O(h²) residual there: a sealed strip under
 >   40 → 20 °C settled 3.1e-5 off its closed form on 20 elements, falling at second order
->   (`tst/units/validation/SealedStrip_SteadyGradient.unit.cxx`, now 1e-12 on every mesh).
+>   (`tst/validation/SealedStrip_SteadyGradient.unit.cxx`, now 1e-12 on every mesh).
 > - **conservation is unchanged.** Column sums vanish by the same argument, for any spatially
 >   varying coefficient — the property the Gauss-point interpolation of coefficients was
 >   introduced to secure.
@@ -367,7 +367,7 @@ DRIVER CONFIRMED (THERM GUI bisection 2026-07-13): excluding Heat of Evaporation
 ringing entirely. Same latent term as the (fixed) explicit-assembly sawtooth, different
 mechanism: the now-implicit T-part's COEFFICIENT k_lat(T, phi) is re-evaluated between
 steps/iterations and lags the solve.
-ENGINE REPRODUCTION: tst/units/therm_samples/ThermSample_Irregular1.unit.cxx
+ENGINE REPRODUCTION: tst/integration/therm_samples/ThermSample_Irregular1.unit.cxx
 (DISABLED_StartupRinging; mesh embedded in Irregular1Mesh.hxx, extracted from the THMZ).
 Reproduces THERM exactly: maxAmp 9.3365 K vs 9.3358 from the
 THMZ analysis, last flip step 13 in both. Runs in ~2 s. Promotion criterion when fixed:

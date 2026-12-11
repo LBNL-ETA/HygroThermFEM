@@ -857,7 +857,7 @@ namespace HygroThermFEM
             // order in the element size, 3.1e-5 on a 20-element strip under 40 -> 20 C).
             // The product form annihilates that profile exactly on any mesh and keeps the
             // exact conservation of the split form. See D1 and
-            // tst/units/validation/SealedStrip_SteadyGradient.unit.cxx.
+            // tst/validation/SealedStrip_SteadyGradient.unit.cxx.
             DDu(delta, SaturationFunction());
 
             // The reported flux differentiates the same product potential.

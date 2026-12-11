@@ -376,7 +376,7 @@ namespace HygroThermFEM
         //!     argument applied to the columns, for any spatially varying coefficient.
         //!
         //! See doc/Moisture Governing Equations.md (D1) and
-        //! tst/units/validation/SealedStrip_SteadyGradient.unit.cxx.
+        //! tst/validation/SealedStrip_SteadyGradient.unit.cxx.
         template<typename T, typename U>
         void DDu(T && coefficient, U && nodalFactor)
         {

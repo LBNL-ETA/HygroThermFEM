@@ -54,7 +54,7 @@ Fetched via `FetchContent`, pinned in `CMakeLists.txt`:
 
 | Option | Default | Effect |
 |---|---|---|
-| `BUILD_HTFEM_TESTING` | `ON` standalone, forced `OFF` as a subproject | Builds `HygroThermFEM_tests` and `HygroThermFEM_sweep` |
+| `BUILD_HTFEM_TESTING` | `ON` standalone, forced `OFF` as a subproject | Builds the three test binaries (see Testing) and `HygroThermFEM_sweep` |
 | `HTFEM_ENABLE_LTO` | `ON` | Interprocedural optimization for Release; needed to inline `SquareMatrix` accessors into the assembly loop |
 | `BUILD_FOR_CODE_COVERAGE` | `OFF` | Coverage instrumentation. GCC and Clang only; MSVC warns and builds uninstrumented |
 | `BUILD_FOR_PROFILING` | `OFF` | Forces `-O0` for profile-friendly builds |
@@ -80,11 +80,10 @@ nodal temperature, humidity, water/liquid/vapour/ice content and per-node fluxes
 Transient boundary-condition series are indexed by the `timestepIndex` passed to `transient()`;
 index zero selects the first entry. A series has exactly `size()` supported entries. Passing an
 index greater than or equal to that size throws a `std::runtime_error` instead of reusing or
-silently dropping boundary data. The 1,714-step EN 15026 day-365 benchmark is useful validation
-but does not establish hourly or multi-year support.
+silently dropping boundary data.
 
-For runs longer than a few dozen steps, or whenever result history is not required, step manually
-and keep only the current `Solution`:
+For a long run, or whenever the result history is not required, step manually and keep only the
+current `Solution`:
 
 ```cpp
 auto temperature = nodes.properties(HygroThermFEM::Variable::temperature);
@@ -98,12 +97,12 @@ for(std::size_t step = 0; step < boundarySeriesSize; ++step)
 }
 ```
 
-`transientMultiStep(dTime, numSteps)` is a convenience API that retains every step and is therefore
-memory-bounded by `numSteps`; use the manual loop for bounded-memory result processing or
-checkpoints. For a non-leap year, supply 8,760 hourly entries for a complete hourly year. Multiple
-years require an entry for each hourly step in the run (for example, 17,520 entries for a 2-year
-non-leap run); the engine does not interpret calendars or repeat annual climate arrays. Weather
-file ingestion and leap-year/calendar mapping remain application-layer responsibilities.
+`transientMultiStep(dTime, numSteps)` is a convenience API that retains every step, so its memory
+grows with `numSteps`; use the manual loop for bounded-memory result processing or checkpoints.
+For a non-leap year, supply 8,760 hourly entries for a complete hourly year. Multiple years require
+an entry for each hourly step in the run (for example, 17,520 entries for a 2-year non-leap run);
+the engine does not interpret calendars or repeat annual climate arrays. Weather file ingestion and
+leap-year/calendar mapping remain application-layer responsibilities.
 
 Header layout:
 
@@ -114,17 +113,33 @@ Header layout:
 
 ## Testing
 
-`HygroThermFEM_tests` is one GoogleTest binary, registered with CTest as a single entry. Run it
-directly for filtering:
+The tests are three GoogleTest binaries, one per folder under `tst/`. Each is registered with
+CTest as a single entry labelled with its folder name:
+
+| Folder | Binary | What it holds | Release run |
+|---|---|---|---|
+| `tst/units/` | `HygroThermFEM_tests` | One behaviour per test, grouped by `common/`, `steady_state/`, `transient/`, `enclosure/` and `errorest/` | about 1 s |
+| `tst/validation/` | `HygroThermFEM_validation_tests` | Comparisons against a reference from outside the engine: analytical solutions, the Topaz2D report, EN 15026 Annex A and HAMSTAD benchmarks 1, 2 and 5 (see the README in that folder) | about 75 s |
+| `tst/integration/` | `HygroThermFEM_integration_tests` | Whole models and long runs with no outside reference: `therm_samples/` (regressions against THERM sample models), freezing, years of hourly boundary series | about 50 s |
+
+`ctest` runs all three. To run only one of them, pass its label:
+
+```
+ctest --preset local-release                  # all three
+ctest --preset local-release -L units         # only the fast one
+ctest --preset local-release -L validation
+ctest --preset local-release -L integration
+```
+
+To run single tests, call a binary directly with a GoogleTest filter:
 
 ```
 ./build/local/Release/HygroThermFEM_tests --gtest_filter=SteadyState*
+./build/local/Release/HygroThermFEM_validation_tests --gtest_filter=HAMSTAD_Benchmark1.*
 ```
 
-Tests live under `tst/units/`, grouped by `common/`, `steady_state/`, `transient/`, `enclosure/`,
-`errorest/`, `therm_samples/` (regressions against THERM sample models) and `validation/`
-(analytical and published-benchmark comparisons). `tst/sweep/` builds a separate
-`HygroThermFEM_sweep` executable for solver parameter studies; it is not part of the suite.
+`tst/sweep/` builds a separate `HygroThermFEM_sweep` executable for solver parameter studies; it
+is not part of the suite.
 
 ## Layout
 

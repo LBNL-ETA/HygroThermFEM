@@ -246,14 +246,38 @@ if (BUILD_HTFEM_TESTING)
         FetchContent_MakeAvailable(FileParse)
     endif()
 
-    # Note: tst/main.cxx is listed literally rather than via GLOB_RECURSE because
-    # GLOB_RECURSE interprets "tst/main.cxx" as a path-suffix match and also
-    # matches tst/sweep/main.cxx, pulling the sweep entry point into the unit
-    # test target and causing LNK2005 (main already defined).
-    file(GLOB_RECURSE all_test_src RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "tst/units/*.cxx" "tst/helper/*.hxx" "tst/helper/*.cxx")
-    LIST(APPEND test_src "tst/main.cxx" ${all_test_src})
-
-    CREATE_TEST_TARGETS_HTFEM(${target_name} "${test_src}" ${target_name})
+    # Three test binaries, one per folder under tst/:
+    #   units        ${target_name}_tests              one behaviour each, a second or two in all
+    #   validation   ${target_name}_validation_tests   compared against a reference from outside
+    #                                                  the engine (see tst/validation/README.md)
+    #   integration  ${target_name}_integration_tests  whole models and long runs, no outside
+    #                                                  reference
+    # Each is registered with CTest as one entry that runs the whole gtest binary, matching
+    # the HygroTherm sibling's setup, and carries its folder name as a CTest label
+    # (`ctest -L units`). ADD_GOOGLE_TESTS_HTFEM inside the macro registers nothing: it
+    # scrapes TEST()/TEST_F() out of files matching \.(cpp|cc)$, and every test here is .cxx.
+    #
+    # tst/main.cxx is listed literally rather than via GLOB_RECURSE because GLOB_RECURSE
+    # interprets "tst/main.cxx" as a path-suffix match and also matches tst/sweep/main.cxx,
+    # pulling the sweep entry point into a test target and causing LNK2005 (main already
+    # defined).
+    enable_testing()
+    file(GLOB_RECURSE test_helper_src RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "tst/helper/*.hxx" "tst/helper/*.cxx")
+    set(test_binaries "")
+    foreach(test_kind units validation integration)
+        if(test_kind STREQUAL "units")
+            set(test_base ${target_name})
+        else()
+            set(test_base ${target_name}_${test_kind})
+            # The macro links its base name; for these two that is the library itself.
+            add_library(${test_base} ALIAS ${target_name})
+        endif()
+        file(GLOB_RECURSE test_kind_src RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "tst/${test_kind}/*.cxx" "tst/${test_kind}/*.hxx")
+        CREATE_TEST_TARGETS_HTFEM(${test_base} "tst/main.cxx;${test_kind_src};${test_helper_src}" ${target_name})
+        add_test(NAME ${test_base}_tests COMMAND ${test_base}_tests)
+        set_tests_properties(${test_base}_tests PROPERTIES LABELS ${test_kind})
+        list(APPEND test_binaries ${test_base}_tests)
+    endforeach()
 
     # errorest regression fixtures are loaded at runtime via FileParse (test-only).
     target_link_libraries(${target_name}_tests FileParse)
@@ -261,17 +285,9 @@ if (BUILD_HTFEM_TESTING)
         ERROREST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tst/units/errorest/fixtures")
 
     # HAMSTAD WP2 benchmark package: the climate file and the participants' result tables,
-    # read at runtime by tst/units/validation/HAMSTAD_*.unit.cxx (see the README there).
-    target_compile_definitions(${target_name}_tests PRIVATE
-        HAMSTAD_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tst/units/validation/hamstad")
-
-    # Register the suite with CTest so `ctest --preset <name>` and IDE test runners see it.
-    # ADD_GOOGLE_TESTS_HTFEM above cannot do this: it scrapes TEST()/TEST_F() out of files
-    # matching \.(cpp|cc)$, and every test here is .cxx, so it always registered nothing --
-    # and without enable_testing() its add_test() calls would have been dropped anyway.
-    # One entry running the whole gtest binary, matching the HygroTherm sibling's setup.
-    enable_testing()
-    add_test(NAME ${target_name}_tests COMMAND ${target_name}_tests)
+    # read at runtime by tst/validation/HAMSTAD_*.unit.cxx (see the README there).
+    target_compile_definitions(${target_name}_validation_tests PRIVATE
+        HAMSTAD_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tst/validation/hamstad")
 
     #add_executable(${target_name}_test ${test_src})
 
@@ -323,7 +339,7 @@ if (HTFEM_ENABLE_LTO)
     # probe the (unconfigured) C compiler and always report IPO as unavailable.
     check_ipo_supported(RESULT HTFEM_IPO_SUPPORTED OUTPUT HTFEM_IPO_ERROR LANGUAGES CXX)
     if (HTFEM_IPO_SUPPORTED)
-        foreach(ipo_target ${target_name} ${target_name}_tests ${target_name}_sweep)
+        foreach(ipo_target ${target_name} ${test_binaries} ${target_name}_sweep)
             if (TARGET ${ipo_target})
                 set_property(TARGET ${ipo_target}
                              PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)

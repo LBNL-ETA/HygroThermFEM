@@ -1,7 +1,7 @@
 # HAMSTAD WP2 benchmark data
 
 Input and reference data of the HAMSTAD WP2 benchmark package, read at runtime by
-`tst/units/validation/HAMSTAD_*.unit.cxx` through the `HAMSTAD_DATA_DIR` compile
+`tst/validation/HAMSTAD_*.unit.cxx` through the `HAMSTAD_DATA_DIR` compile
 definition. The benchmark descriptions themselves (geometry, material functions,
 boundary and initial conditions) are transcribed into `tst/helper/HAMSTADBenchmarks.hxx`
 with page references; only what the package distributes as data lives here.

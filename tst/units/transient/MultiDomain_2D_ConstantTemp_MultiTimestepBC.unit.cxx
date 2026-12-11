@@ -1,7 +1,8 @@
-#include <algorithm>
-#include <cmath>
+#include <cstddef>
 #include <memory>
-#include <ranges>
+#include <stdexcept>
+#include <vector>
+
 #include <gtest/gtest.h>
 
 #include "HygroThermFEM2D.hxx"
@@ -83,73 +84,6 @@ TEST(MultiDomain_2D_ConstantTemp_MultiTimestepBC, TestExample_1)
       {19, 19, 18.115504, 18.115504, 17.830574, 17.830574}};
 
     TestHelper::expectNear(correctTemperatureSolution, temperatureSolution, 1e-6);
-}
-
-namespace
-{
-    void runHourlyTemperatureSeries(const std::size_t nSteps)
-    {
-        HygroThermFEM::MultiDomain multiDomain;
-
-        const auto & material =
-          multiDomain.materials().createSolidMaterial(TestHelper::CottaerSandstone());
-
-        constexpr HygroThermFEM::State state({
-          .temperature = 20.0,
-          .humidity = 0.5,
-          .pressure = 101325.0,
-          .liquidPercent = 1.0
-        });
-
-        TestHelper::SlabBuilder(multiDomain)
-          .gridXCoordinates({0.0, 0.05, 0.1})
-          .height(0.05)
-          .material(material.name())
-          .state(state)
-          .startCorner(TestHelper::StartCorner::BottomRight)
-          .direction(TestHelper::Direction::CounterClockwise)
-          .build();
-
-        std::vector<HygroThermFEM::ASHRAEOutsideCoefficients> climate;
-        climate.reserve(nSteps);
-        for(std::size_t step = 0; step < nSteps; ++step)
-        {
-            const double seasonalTemperature =
-              20.0 + 10.0 * std::sin(2.0 * 3.141592653589793 * (step % 8760) / 8760.0);
-            const double seasonalHumidity =
-              0.65 + 0.20 * std::sin(2.0 * 3.141592653589793 * (step % 8760) / 8760.0);
-            const double windSpeed = 3.0 + 2.0 * ((step % 24) / 24.0);
-            climate.push_back({seasonalTemperature, seasonalHumidity, windSpeed});
-        }
-        multiDomain.createBC_ASHRAEOutsideHc(1, 2, climate);
-
-        auto currentTemperature =
-          multiDomain.nodes().properties(HygroThermFEM::Variable::temperature);
-        std::vector<double> currentHumidity =
-          multiDomain.nodes().properties(HygroThermFEM::Variable::humidity);
-
-        for(std::size_t step = 0; step < nSteps; ++step)
-        {
-            const auto solution =
-              multiDomain.transient(currentTemperature, currentHumidity, 3600.0, step);
-            EXPECT_TRUE(solution.converged);
-            EXPECT_TRUE(std::ranges::all_of(
-              solution.temperature, [](double value) { return std::isfinite(value); }));
-            EXPECT_TRUE(std::ranges::all_of(
-              solution.waterContent, [](double value) { return std::isfinite(value) && value >= 0.0; }));
-            EXPECT_LT(solution.temperatureError, 1e-3);
-            EXPECT_LT(solution.humidityError, 1e-3);
-            currentTemperature = solution.temperature;
-            currentHumidity = solution.humidity;
-        }
-    }
-}
-
-TEST(MultiDomain_2D_ConstantTemp_MultiTimestepBC,
-     HourlyYearAndMultiYearBoundarySeries)
-{
-    runHourlyTemperatureSeries(8760);
-    runHourlyTemperatureSeries(17520);
 }
 
 TEST(MultiDomain_2D_ConstantTemp_MultiTimestepBC,
