@@ -87,8 +87,8 @@ TEST(SteadyVsTransient_StuccoWall, LiquidTransportOnly)
       buildWall,
       {.name = "water liquid transportation only",
        .options = {.liquidTransport = true},
-       // Measured 8.79e-11 in humidity; temperature exact.
-       .tolerances = {.temperature = 1e-11, .humidity = 2e-10}});
+       // Measured 5.15e-10 in humidity; temperature exact.
+       .tolerances = {.temperature = 1e-11, .humidity = 1e-9}});
 }
 
 //! The latent release now happens behind the barrier, and the wall runs about 1 C warmer
@@ -110,6 +110,6 @@ TEST(SteadyVsTransient_StuccoWall, LiquidTransportAndCapillaryConduction)
       buildWall,
       {.name = "water liquid transportation + capillary conduction",
        .options = {.liquidTransport = true, .capillaryConduction = true},
-       // Measured 4.28e-12 in temperature and 8.73e-11 in humidity.
-       .tolerances = {.temperature = 1e-11, .humidity = 2e-10}});
+       // Measured 4.33e-11 in temperature and 5.06e-10 in humidity.
+       .tolerances = {.temperature = 1e-10, .humidity = 1e-9}});
 }

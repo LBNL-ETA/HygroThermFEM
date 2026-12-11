@@ -19,13 +19,13 @@
 /// field. Vapor transport alone redistributes moisture until the flux vanishes.
 ///
 /// At that steady state the flux is zero EVERYWHERE, not merely its divergence,
-/// so phi * c_sat(T) is constant along the strip:
+/// so the vapour pressure phi * p_sat(T) is constant along the strip:
 ///
-///     phi(x) = C / c_sat(T(x))
+///     phi(x) = C / p_sat(T(x))
 ///
 /// and C follows from conservation, the strip being closed. The expected profile
 /// is therefore evaluated here from the closed form rather than pasted in as
-/// constants, using the engine's own saturation function for c_sat.
+/// constants, using the engine's own saturation function for p_sat.
 ///
 /// The steady state is reached to machine precision (the profile stops changing
 /// between steps), and total water is conserved to 1e-13, so what the deviation
@@ -64,9 +64,9 @@ namespace
         return volumes;
     }
 
-    //! Closed-form steady humidity profile, phi = C / c_sat(T), with C fixed by the
+    //! Closed-form steady humidity profile, phi = C / p_sat(T), with C fixed by the
     //! initial water content of the sealed strip. With a linear isotherm w = phi the
-    //! stored water is proportional to phi, so C = phi0 * sum(V) / sum(V / c_sat).
+    //! stored water is proportional to phi, so C = phi0 * sum(V) / sum(V / p_sat).
     std::vector<double> zeroFluxSteadyState(std::size_t nColumns)
     {
         const auto volumes = lumpedVolumes(nColumns);
@@ -75,7 +75,7 @@ namespace
         saturation.reserve(nColumns);
         for(std::size_t col = 0; col < nColumns; ++col)
         {
-            saturation.push_back(HygroThermFEM::saturationConcentrationAtTemperature(
+            saturation.push_back(HygroThermFEM::vaporPressureAtTemperature(
               temperatureAt(xOf(col, nColumns))));
         }
 
@@ -90,9 +90,9 @@ namespace
 
         std::vector<double> exact;
         exact.reserve(nColumns);
-        for(const double csat : saturation)
+        for(const double saturationPressure : saturation)
         {
-            exact.push_back(constant / csat);
+            exact.push_back(constant / saturationPressure);
         }
         return exact;
     }
@@ -214,7 +214,7 @@ TEST(SealedStrip_SteadyGradient, ZeroFluxClosedForm)
     HygroThermFEM::SimulationProperties::Instance().resetCalculationParameters();
 
     // Exact on EVERY mesh, including the coarsest: the vapor term is assembled on its
-    // product potential c_sat * phi, whose discrete flux vanishes identically when the
+    // product potential p_sat * phi, whose discrete flux vanishes identically when the
     // nodal products are equal, so there is no discretization error here to refine away.
     // What remains is the nonlinear iteration's own tolerance, and it does not grow as the
     // profile is resolved: 1.3e-12 to 7.8e-13 with the lagged-coefficient solve, which was

@@ -51,15 +51,19 @@ namespace HygroThermFEM
         if(m_SimulateVaporFluxEnergy)
         {
             // Vapor leaking part is added here
+            // The surface exchanges vapour on the difference of vapour PRESSURES, the same
+            // potential as the diffusion inside the material. The transfer coefficient is
+            // the Lewis value for a content difference, so the pressure difference is
+            // turned into a content difference at the air temperature.
+            const double contentPerPressure{vaporContentPerPressureAtTemperature(m_AirTemperature)};
             BCVector vaporLeak{};
             for(std::size_t j = 0; j < numOfBCNodes; ++j)
             {
                 const double nodeTemperature = m_Nodes[j].property(Variable::temperature);
                 const double humidity = m_Nodes[j].property(Variable::humidity);
-                vaporLeak[j] =
-                  (m_AirHumidity * saturationConcentrationAtTemperature(m_AirTemperature)
-                   - humidity * saturationConcentrationAtTemperature(nodeTemperature))
-                  * heatOfEvaporation(nodeTemperature);
+                vaporLeak[j] = (m_AirHumidity * vaporPressureAtTemperature(m_AirTemperature)
+                                - humidity * vaporPressureAtTemperature(nodeTemperature))
+                               * contentPerPressure * heatOfEvaporation(nodeTemperature);
             }
             const auto vaporFluxEnergy =
               vaporLeak * m_ConvectiveCoeffCalc->waterVaporTransferCoefficient();
@@ -100,11 +104,14 @@ namespace HygroThermFEM
 
     BCMatrix2D IMoistureBC::H_Matrix() const
     {
+        // Surface side of beta (p_air - p_surface) / (R_v T_air): the saturation pressure
+        // at the node, turned into a content at the AIR temperature like the air side.
+        const double contentPerPressure{vaporContentPerPressureAtTemperature(m_AirTemperature)};
         BCVector concentration{};
         for(std::size_t j = 0; j < numOfBCNodes; ++j)
         {
             const double nodeTemperature = m_Nodes[j].property(Variable::temperature);
-            concentration[j] = saturationConcentrationAtTemperature(nodeTemperature);
+            concentration[j] = vaporPressureAtTemperature(nodeTemperature) * contentPerPressure;
         }
         const auto vaporFlux =
           concentration * m_ConvectiveCoeffCalc->waterVaporTransferCoefficient();

@@ -8,8 +8,8 @@
 #include "TestMaterials.hxx"
 
 // The water flux the moisture domain reports must be the flux its equations transport. The
-// vapour flux is -delta grad(c_sat(T) phi): a strip at uniform humidity under a temperature
-// gradient carries a vapour flux through the gradient of c_sat alone, and the reported flux
+// vapour flux is -delta_p grad(p_sat(T) phi): a strip at uniform humidity under a temperature
+// gradient carries a vapour flux through the gradient of p_sat alone, and the reported flux
 // has to show it. Until 2026-11-03 the report differentiated phi only and gave zero here,
 // and at a warm face of a real wall the wrong sign.
 TEST(MoistureFluxReporting, UniformHumidityUnderATemperatureGradientCarriesVapor)
@@ -46,17 +46,17 @@ TEST(MoistureFluxReporting, UniformHumidityUnderATemperatureGradientCarriesVapor
     ASSERT_EQ(flux.size(), temperatures.size());
 
     // Expected at an interior column: the mean of the two adjacent elements' fluxes,
-    // -delta(T) d(c_sat phi)/dx, with delta = D_air(T) / mu at the element's mean temperature.
+    // -delta_p(T) d(p_sat phi)/dx, with delta_p = D_air(T) / (mu R_v T) at the element's mean
     constexpr double resistanceFactor{15.0};
     const auto elementFlux = [&](const std::size_t left, const std::size_t right) {
         const double meanTemperature{(temperatures[2u * left] + temperatures[2u * right]) / 2.0};
         const double permeability{
-          HygroThermFEM::vaporDiffusionCoefficientAtTemperature(meanTemperature) / resistanceFactor};
-        const double concentrationLeft{
-          HygroThermFEM::saturationConcentrationAtTemperature(temperatures[2u * left]) * humidity};
-        const double concentrationRight{
-          HygroThermFEM::saturationConcentrationAtTemperature(temperatures[2u * right]) * humidity};
-        return -permeability * (concentrationRight - concentrationLeft) / (columns[right] - columns[left]);
+          HygroThermFEM::vaporPermeabilityOfAirAtTemperature(meanTemperature) / resistanceFactor};
+        const double pressureLeft{
+          HygroThermFEM::vaporPressureAtTemperature(temperatures[2u * left]) * humidity};
+        const double pressureRight{
+          HygroThermFEM::vaporPressureAtTemperature(temperatures[2u * right]) * humidity};
+        return -permeability * (pressureRight - pressureLeft) / (columns[right] - columns[left]);
     };
     for(std::size_t column = 1u; column + 1u < columns.size(); ++column)
     {

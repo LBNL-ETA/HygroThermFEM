@@ -121,7 +121,7 @@ TEST_F(SteadyState_2D_ExcludeLiquidTransport_1, TestExample_1)
     const auto temperature = solution.temperature;
     const auto humidity = solution.humidity;
 
-    std::vector<double> correctTemperature{-1.67840876417e-15, 8.39504369665e-16, 10.0012182843, 10.0012182843, 20, 20};
+    std::vector<double> correctTemperature{1.99997676856e-19, 1.99997676856e-19, 10.0012642875, 10.0012642875, 20, 20};
 
     TestHelper::dumpGolden("correctTemperature", temperature);
     TestHelper::dumpGolden("correctHumidity", humidity);
@@ -132,7 +132,7 @@ TEST_F(SteadyState_2D_ExcludeLiquidTransport_1, TestExample_1)
         EXPECT_NEAR(temperature[i], correctTemperature[i], 1e-6);
     }
 
-    std::vector<double> correctHumidity{0.8, 0.8, 0.20026061165, 0.20026061165, 4.55912228171e-24, 4.55912228171e-24};
+    std::vector<double> correctHumidity{0.8, 0.8, 0.196698229449, 0.196698229449, 4.39946710246e-24, 4.39946710246e-24};
 
     EXPECT_EQ(humidity.size(), correctHumidity.size());
 

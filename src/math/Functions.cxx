@@ -53,12 +53,28 @@ namespace HygroThermFEM
                / std::pow(temperature, 8.2);
     }
 
+    double vaporPressureDerivativeAtTemperature(const double t_temperature)
+    {
+        // p_sat(T) = exp(77.345 + 0.0057 T - 7235 / T) / T^8.2 with T in Kelvin, so
+        // d(ln p_sat)/dT = 0.0057 + 7235 / T^2 - 8.2 / T and the derivative is that
+        // logarithmic factor times p_sat itself -- one curve evaluation, and exact.
+        const auto temperature = t_temperature + 273.15;
+        const auto logDerivative =
+          0.0057 + 7235.0 / (temperature * temperature) - 8.2 / temperature;
+        return vaporPressureAtTemperature(t_temperature) * logDerivative;
+    }
+
+    double vaporContentPerPressureAtTemperature(const double t_temperature)
+    {
+        // Ideal gas law for water vapour: content = pressure / (R_v T), R_v = R / M_w.
+        constexpr auto gasConstantForWaterVapor = 461.4;
+        return 1.0 / ((t_temperature + 273.15) * gasConstantForWaterVapor);
+    }
+
     double saturationConcentrationAtTemperature(const double t_temperature)
     {
-        // RT/M for water vapor
-        constexpr auto gasConstantForWaterVapor = 461.4;
         return vaporPressureAtTemperature(t_temperature)
-               / ((t_temperature + 273.15) * gasConstantForWaterVapor);
+               * vaporContentPerPressureAtTemperature(t_temperature);
     }
 
     double saturationConcentrationDerivativeAtTemperature(const double t_temperature)
@@ -83,6 +99,12 @@ namespace HygroThermFEM
     double vaporDiffusionCoefficientAtTemperature(const double temperature)
     {
         return (22.2 + 0.14 * temperature) * 1e-6;
+    }
+
+    double vaporPermeabilityOfAirAtTemperature(const double temperature)
+    {
+        return vaporDiffusionCoefficientAtTemperature(temperature)
+               * vaporContentPerPressureAtTemperature(temperature);
     }
 
     //////////////////////////////////////////////////////////////////
@@ -536,7 +558,7 @@ namespace HygroThermFEM
 
     double SaturationFunction::evaluateFunction(const double t_position, const double) const
     {
-        return saturationConcentrationAtTemperature(t_position);
+        return vaporPressureAtTemperature(t_position);
     }
 
     //////////////////////////////////////////////////////////////////
@@ -548,7 +570,7 @@ namespace HygroThermFEM
 
     double SaturationDerivative::evaluateFunction(const double t_position, const double) const
     {
-        return saturationConcentrationDerivativeAtTemperature(t_position);
+        return vaporPressureDerivativeAtTemperature(t_position);
     }
 
     //////////////////////////////////////////////////////////////////
@@ -595,13 +617,13 @@ namespace HygroThermFEM
 
     double VaporPermeability::value(const INode2D & node) const
     {
-        return vaporDiffusionCoefficientAtTemperature(node.property(Variable::temperature))
+        return vaporPermeabilityOfAirAtTemperature(node.property(Variable::temperature))
                / resistanceFactorAt(node);
     }
 
     double VaporPermeability::evaluateFunction(const double t_position, const double) const
     {
-        return vaporDiffusionCoefficientAtTemperature(t_position) / m_ResistanceFactor;
+        return vaporPermeabilityOfAirAtTemperature(t_position) / m_ResistanceFactor;
     }
 
     //////////////////////////////////////////////////////////////////

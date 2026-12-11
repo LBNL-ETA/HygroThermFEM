@@ -135,11 +135,13 @@ namespace HygroThermFEM
         // Node-temperature saturation concentration on BOTH sides of the penalty
         // row (the matrix side already uses it), so the pinned quantity is the
         // humidity itself -- see the class comment.
+        const double contentPerPressure{vaporContentPerPressureAtTemperature(m_AirTemperature)};
         BCVector concentration{};
         for(std::size_t node = 0; node < numOfBCNodes; ++node)
         {
-            concentration[node] = saturationConcentrationAtTemperature(
-              m_Nodes[node].property(Variable::temperature));
+            concentration[node] =
+              vaporPressureAtTemperature(m_Nodes[node].property(Variable::temperature))
+              * contentPerPressure;
         }
         const auto gconv = concentration
                            * m_ConvectiveCoeffCalc->waterVaporTransferCoefficient()

@@ -33,6 +33,19 @@ namespace HygroThermFEM
     //! \return vapor pressure [Pa]
     double vaporPressureAtTemperature(double temperature);
 
+    //! \brief Analytic temperature derivative of the saturation vapour pressure, dp_sat/dT.
+    //!
+    //! \param temperature Temperature in Celsius
+    //! \return derivative of the saturation vapour pressure [Pa/K]
+    double vaporPressureDerivativeAtTemperature(double temperature);
+
+    //! \brief Vapour content carried by one pascal of vapour pressure, 1 / (R_v T), from
+    //! the ideal gas law.
+    //!
+    //! \param temperature Temperature in Celsius
+    //! \return vapour content per vapour pressure [kg/(m^3 Pa)]
+    double vaporContentPerPressureAtTemperature(double temperature);
+
     //! \brief Saturation function
     //!
     //! \param temperature Temperature in Celsius
@@ -57,6 +70,13 @@ namespace HygroThermFEM
     //! \param temperature Temperature in Celsius
     //! \return diffusion coefficient [m^2/s]
     double vaporDiffusionCoefficientAtTemperature(double temperature);
+
+    //! \brief Vapour permeability of stagnant air, E(T) / (R_v T): the coefficient of the
+    //! vapour PRESSURE gradient in the diffusion flux g_v = -(E / (mu R_v T)) grad(p).
+    //!
+    //! \param temperature Temperature in Celsius
+    //! \return vapour permeability of air [kg/(m s Pa)]
+    double vaporPermeabilityOfAirAtTemperature(double temperature);
 
     //! \brief Definition of interface used to perform various calculation(s) over state given in
     //! \brief node(s).
@@ -677,7 +697,8 @@ namespace HygroThermFEM
     ///  SaturationFunction
     //////////////////////////////////////////////////////////////////
 
-    //! \brief Simple saturation function.
+    //! \brief Saturation vapour pressure p_sat(T) [Pa]: with the relative humidity it forms
+    //! the potential of vapour diffusion, p = phi p_sat(T).
     class SaturationFunction : public IFunction
     {
     public:
@@ -693,9 +714,9 @@ namespace HygroThermFEM
     ///  SaturationDerivative
     //////////////////////////////////////////////////////////////////
 
-    //! \brief Temperature derivative of the saturation concentration, dc_sat/dT.
+    //! \brief Temperature derivative of the saturation vapour pressure, dp_sat/dT.
     //!
-    //! Evaluated analytically via saturationConcentrationDerivativeAtTemperature. Any
+    //! Evaluated analytically via vaporPressureDerivativeAtTemperature. Any
     //! future change to the vapour-pressure expression (e.g. an over-ice branch) must be
     //! mirrored in that derivative.
     class SaturationDerivative : public IFunction
@@ -731,7 +752,8 @@ namespace HygroThermFEM
         [[nodiscard]] double at(double waterContent) const;
     };
 
-    //! \brief Water vapour permeability, delta_p = D_air(T) / mu [kg/(m s Pa)].
+    //! \brief Water vapour permeability, delta_p = D_air(T) / (mu R_v T) [kg/(m s Pa)],
+    //! the coefficient of the vapour pressure gradient.
     //!
     //! The resistance factor mu is EITHER a single value OR a curve in water content, and
     //! both live in this one class on purpose. The element assembly composes this function

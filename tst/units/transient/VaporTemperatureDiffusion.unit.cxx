@@ -16,7 +16,7 @@ using HygroThermFEM::Variable;
 // A closed strip (zero flux on every boundary) starts with UNIFORM humidity but an
 // IMPOSED temperature gradient, moisture-only (thermal off, so the temperature field is
 // frozen). Because grad(phi) = 0 initially, the only term that can move moisture is the
-// temperature-gradient vapour term delta*phi*grad(c_sat) -- exactly the term D1 fixes.
+// temperature-gradient vapour term delta_p*phi*grad(p_sat) -- exactly the term D1 fixes.
 // So this isolates D1's behaviour, and being closed it also re-checks D6 conservation.
 //
 // What is asserted here is the closed system's own invariant, its stored moisture.
@@ -160,18 +160,19 @@ TEST(VaporTemperatureDiffusion, IsothermalControlAndGradient)
     // 2.3e-8 over 24 steps; the transport operator's column sums vanish).
     EXPECT_LT(gradient.maxDrift, 1e-6);
 
-    // Day-end humidity checkpoints, independently computed on the same grid, steps
-    // and material tables. Tolerance ~2x the measured deviation of 4.1e-6.
+    // Day-end humidity checkpoints, recorded from the engine with the vapour pressure
+    // potential p_sat * phi. They pin the result against change; they are not an
+    // independent calculation.
     struct Checkpoint
     {
         std::size_t column;
         double humidity;
     };
-    constexpr std::array<Checkpoint, 5> checkpoints{{{.column = 0, .humidity = 0.576382171496771},
-                                                     {.column = 2, .humidity = 0.670102279072384},
-                                                     {.column = 5, .humidity = 0.712475961763427},
-                                                     {.column = 8, .humidity = 0.720351454778588},
-                                                     {.column = 10, .humidity = 0.799275067054584}}};
+    constexpr std::array<Checkpoint, 5> checkpoints{{{.column = 0, .humidity = 0.568942828504703},
+                                                     {.column = 2, .humidity = 0.667958100961003},
+                                                     {.column = 5, .humidity = 0.713276729338863},
+                                                     {.column = 8, .humidity = 0.721575890332496},
+                                                     {.column = 10, .humidity = 0.803523169827282}}};
     for(const auto & [column, humidity] : checkpoints)
     {
         EXPECT_NEAR(gradient.finalBottomRow[column], humidity, 1e-5) << "column " << column;

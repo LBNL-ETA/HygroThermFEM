@@ -219,24 +219,16 @@ protected:
     }
 
     //! The vapour flux the interior condition delivers at the end of a step, kg/(m2 s),
-    //! positive into the wall: the engine's own form beta_c (c_air - c_surf) with beta_c
-    //! the Lewis value of the film coefficient the fixture hands it, i.e. the report's
-    //! beta_p (p_air - p_surf). Its time integral is what the wall must have stored.
+    //! positive into the wall: the report's beta_p (p_air - p_surf), which is also the form
+    //! the engine applies. Its time integral is what the wall must have stored.
     [[nodiscard]] static double interiorVapourFlux(const Climate & climate,
                                                    const std::size_t row,
                                                    const double surfaceTemperature,
                                                    const double surfaceHumidity)
     {
-        const double airTemperature{climate.interiorTemperature[row]};
-        const double airHumidity{
-          humidityFromPressure(climate.interiorPressure[row], airTemperature)};
-        const double betaC{
-          Ham::filmCoefficientForVapourTransfer(Bench::interiorVapourCoefficient, airTemperature)
-          / (Constants::Density_Air * Constants::Cp_Air)};
-        return betaC
-               * (airHumidity * HygroThermFEM::saturationConcentrationAtTemperature(airTemperature)
-                  - surfaceHumidity
-                      * HygroThermFEM::saturationConcentrationAtTemperature(surfaceTemperature));
+        const double surfacePressure{
+          surfaceHumidity * HygroThermFEM::vaporPressureAtTemperature(surfaceTemperature)};
+        return Bench::interiorVapourCoefficient * (climate.interiorPressure[row] - surfacePressure);
     }
 
     //! The exterior face exchanges heat only (beta_p,e = 0 s/m: sealed), with the
